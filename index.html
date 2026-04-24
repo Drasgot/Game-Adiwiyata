@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adiwiyata: Penyelamat Bumi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0f172a;
+            color: white;
+            overflow: hidden;
+            margin: 0;
+            touch-action: manipulation;
+        }
+
+        .pixel-border {
+            border: 4px solid #1e293b;
+            image-rendering: pixelated;
+        }
+
+        .btn-action {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-action:hover {
+            transform: scale(1.05);
+            filter: brightness(1.1);
+        }
+
+        .room-bg {
+            background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('https://images.unsplash.com/photo-1523050853061-f50aaae398f3?auto=format&fit=crop&q=80&w=1000');
+            background-size: cover;
+            background-position: center;
+        }
+
+        #game-canvas {
+            background: #1a2e1a;
+            cursor: crosshair;
+        }
+
+        .hidden { display: none; }
+        
+        .inventory-item {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        }
+        .danger-pulse { animation: pulse-red 2s infinite; }
+    </style>
+</head>
+<body>
+
+    <!-- UI Overlay -->
+    <div id="game-container" class="relative w-full h-screen flex flex-col items-center justify-center p-4">
+        
+        <!-- Stats & Inventory Top Bar -->
+        <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none">
+            <div class="bg-black/60 backdrop-blur-md p-4 rounded-2xl border border-white/10 pointer-events-auto">
+                <h2 class="text-xs uppercase tracking-widest text-emerald-400 font-bold mb-2">Status Misi</h2>
+                <div id="status-text" class="text-sm">Selamatkan Bumi!</div>
+                <div id="objective-list" class="mt-2 text-xs text-gray-400 space-y-1">
+                    <p id="obj-1">• Cari 3 bagian bibit di Kelas 9A1 (0/3)</p>
+                    <p id="obj-2">• Buat Air di Laboratorium</p>
+                    <p id="obj-3">• Tanam di Taman Belakang</p>
+                </div>
+            </div>
+
+            <div class="bg-black/60 backdrop-blur-md p-4 rounded-2xl border border-white/10 pointer-events-auto w-48">
+                <h2 class="text-xs uppercase tracking-widest text-sky-400 font-bold mb-2">Tas Inventori</h2>
+                <div id="inventory-slots" class="grid grid-cols-3 gap-2">
+                    <div id="slot-seed" class="h-10 w-10 rounded-lg flex items-center justify-center bg-white/5 opacity-30">🌱</div>
+                    <div id="slot-water" class="h-10 w-10 rounded-lg flex items-center justify-center bg-white/5 opacity-30">💧</div>
+                    <div class="h-10 w-10 rounded-lg flex items-center justify-center bg-white/5">🎒</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN VIEWPORT -->
+        <div id="viewport" class="w-full max-w-4xl aspect-video bg-gray-900 rounded-3xl shadow-2xl overflow-hidden relative border-4 border-white/5">
+            
+            <!-- START SCREEN -->
+            <div id="screen-start" class="absolute inset-0 flex flex-col items-center justify-center bg-emerald-900 room-bg p-8 text-center">
+                <h1 class="text-5xl font-black mb-4 text-emerald-300 drop-shadow-lg">MISI ADIWIYATA</h1>
+                <p class="mb-8 text-emerald-50 max-w-md">Bumi sedang dalam bahaya. Temukan bibit langka, ciptakan air murni, dan jaga pohonmu dari serangan hama.</p>
+                <button onclick="changeRoom('hallway')" class="bg-emerald-500 hover:bg-emerald-400 text-white px-10 py-4 rounded-full font-bold text-lg shadow-xl btn-action uppercase tracking-widest">Mulai Misi</button>
+            </div>
+
+            <!-- HALLWAY (HUB) -->
+            <div id="screen-hallway" class="absolute inset-0 hidden flex flex-col items-center justify-center bg-slate-800 p-8 space-y-4">
+                <h2 class="text-2xl font-bold mb-6">Koridor Sekolah</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+                    <button onclick="changeRoom('classroom')" class="bg-amber-600 p-6 rounded-2xl text-center btn-action">
+                        <div class="text-4xl mb-2">🚪</div>
+                        <div class="font-bold">Kelas 9A1</div>
+                        <p class="text-xs opacity-75">Tempat Bibit Langka</p>
+                    </button>
+                    <button onclick="changeRoom('lab')" class="bg-blue-600 p-6 rounded-2xl text-center btn-action">
+                        <div class="text-4xl mb-2">🧪</div>
+                        <div class="font-bold">Laboratorium</div>
+                        <p class="text-xs opacity-75">Sintesis Air</p>
+                    </button>
+                    <button onclick="goToGarden()" class="bg-emerald-600 p-6 rounded-2xl text-center btn-action">
+                        <div class="text-4xl mb-2">🌳</div>
+                        <div class="font-bold">Taman Belakang</div>
+                        <p class="text-xs opacity-75">Area Penanaman</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- CLASSROOM 9A1 -->
+            <div id="screen-classroom" class="absolute inset-0 hidden flex flex-col items-center justify-center bg-amber-900/40 p-8">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold">Kelas 9A1</h2>
+                    <p class="text-sm opacity-80">Bibit ini pecah menjadi 3 bagian. Temukan di antara tumpukan buku!</p>
+                </div>
+                
+                <!-- Puzzle: Hidden Objects with Difficulty -->
+                <div id="classroom-game" class="relative w-full h-full border-2 border-white/20 rounded-xl overflow-hidden bg-amber-100">
+                    <!-- Fake objects to make it hard -->
+                    <div id="seed-parts-container" class="absolute inset-0"></div>
+                </div>
+                <button onclick="changeRoom('hallway')" class="mt-4 text-sm underline opacity-70">Kembali ke Koridor</button>
+            </div>
+
+            <!-- LABORATORY -->
+            <div id="screen-lab" class="absolute inset-0 hidden flex flex-col items-center justify-center bg-sky-900/40 p-8">
+                <h2 class="text-2xl font-bold mb-4">Laboratorium Kimia</h2>
+                <p class="text-sm mb-8 opacity-80">Gabungkan 2 Hidrogen (H) dan 1 Oksigen (O) untuk membuat air murni.</p>
+                
+                <div class="flex items-center space-x-4 mb-8">
+                    <div id="lab-pot-h" class="text-center">
+                        <button onclick="addAtom('H')" class="bg-sky-500 w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold btn-action">H</button>
+                        <p class="text-xs mt-2">Hidrogen</p>
+                    </div>
+                    <div class="text-4xl font-bold text-white/20">+</div>
+                    <div id="lab-pot-o" class="text-center">
+                        <button onclick="addAtom('O')" class="bg-red-500 w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold btn-action">O</button>
+                        <p class="text-xs mt-2">Oksigen</p>
+                    </div>
+                </div>
+
+                <div id="lab-mixture" class="flex space-x-2 h-12 mb-4 bg-black/30 px-4 items-center rounded-full border border-white/20 min-w-[200px] justify-center">
+                    <span class="text-xs text-white/40 italic">Kosong...</span>
+                </div>
+
+                <button onclick="resetLab()" class="text-xs text-white/50 hover:text-white mb-8">Reset Campuran</button>
+
+                <button onclick="changeRoom('hallway')" class="text-sm underline opacity-70">Kembali ke Koridor</button>
+            </div>
+
+            <!-- GARDEN (Action Minigame) -->
+            <div id="screen-garden" class="absolute inset-0 hidden flex flex-col bg-emerald-950">
+                <canvas id="game-canvas" class="w-full h-full"></canvas>
+                <div id="garden-ui" class="absolute bottom-4 left-1/2 -translate-x-1/2 text-center pointer-events-none">
+                    <p id="garden-message" class="bg-black/50 px-6 py-2 rounded-full text-sm backdrop-blur-sm border border-white/10">Ketuk serangga untuk melindunginya!</p>
+                </div>
+                <div id="garden-health" class="absolute top-4 left-1/2 -translate-x-1/2 w-48 h-4 bg-black/40 rounded-full border border-white/20 overflow-hidden">
+                    <div id="health-bar" class="w-full h-full bg-red-500 transition-all duration-300"></div>
+                </div>
+            </div>
+
+            <!-- WIN SCREEN -->
+            <div id="screen-win" class="absolute inset-0 hidden flex flex-col items-center justify-center bg-blue-600 p-8 text-center">
+                <div class="text-8xl mb-4">🏆</div>
+                <h2 class="text-4xl font-black mb-4">PAHLAWAN ADIWIYATA!</h2>
+                <p class="max-w-md mb-8">Kamu berhasil menanam dan menjaga pohon sampai kuat. Bumi sedikit lebih hijau hari ini berkat dirimu.</p>
+                <button onclick="location.reload()" class="bg-white text-blue-600 px-8 py-3 rounded-full font-bold btn-action">Main Lagi</button>
+            </div>
+
+        </div>
+
+        <!-- Custom Notification -->
+        <div id="toast" class="fixed bottom-8 bg-black/80 backdrop-blur-md px-6 py-3 rounded-2xl border border-white/10 transform translate-y-24 transition-transform duration-300 text-sm"></div>
+    </div>
+
+    <script>
+        // State Management
+        let state = {
+            room: 'start',
+            inventory: {
+                seedParts: 0,
+                hasWater: false
+            },
+            labMixture: [],
+            gameActive: false,
+            treeHealth: 100,
+            bugs: []
+        };
+
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Audio simulation / UI feedbacks
+        function notify(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.transform = 'translateY(0)';
+            setTimeout(() => {
+                toast.style.transform = 'translateY(100px)';
+            }, 2500);
+        }
+
+        function changeRoom(roomName) {
+            // Hide all screens
+            document.querySelectorAll('#viewport > div').forEach(el => el.classList.add('hidden'));
+            // Show target
+            document.getElementById(`screen-${roomName}`).classList.remove('hidden');
+            state.room = roomName;
+
+            if(roomName === 'classroom') initClassroom();
+        }
+
+        // Classroom Logic (Hardest Part)
+        function initClassroom() {
+            const container = document.getElementById('seed-parts-container');
+            container.innerHTML = '';
+            
+            // Generate distractions
+            const items = ['📚', '📝', '✏️', '📏', '🗑️', '🥤', '🍎', '🥪', '📔', '📎'];
+            for(let i=0; i < 60; i++) {
+                const item = document.createElement('div');
+                item.className = 'absolute cursor-pointer select-none transition-transform hover:scale-110';
+                item.innerText = items[Math.floor(Math.random() * items.length)];
+                item.style.left = Math.random() * 90 + '%';
+                item.style.top = Math.random() * 90 + '%';
+                item.style.fontSize = Math.random() * 20 + 15 + 'px';
+                item.style.transform = `rotate(${Math.random() * 360}deg)`;
+                item.onclick = () => {
+                    item.style.opacity = '0.3';
+                    notify("Hanya tumpukan barang...");
+                };
+                container.appendChild(item);
+            }
+
+            // Generate 3 target seed parts (hidden well)
+            for(let i=1; i <= 3; i++) {
+                const seed = document.createElement('div');
+                seed.className = 'absolute cursor-pointer select-none z-10';
+                seed.innerHTML = `<span class="opacity-0 hover:opacity-100 transition-opacity bg-white/10 rounded-full">✨</span>`;
+                seed.style.left = (15 + Math.random() * 70) + '%';
+                seed.style.top = (15 + Math.random() * 70) + '%';
+                seed.onclick = (e) => {
+                    e.stopPropagation();
+                    state.inventory.seedParts++;
+                    seed.remove();
+                    notify(`Menemukan bagian bibit (${state.inventory.seedParts}/3)!`);
+                    updateObjectives();
+                    checkSeedStatus();
+                };
+                container.appendChild(seed);
+            }
+        }
+
+        function checkSeedStatus() {
+            if(state.inventory.seedParts >= 3) {
+                document.getElementById('slot-seed').classList.remove('opacity-30');
+                document.getElementById('slot-seed').classList.add('bg-emerald-500/40');
+                notify("BIBIT LENGKAP! Sekarang cari air.");
+            }
+        }
+
+        // Lab Logic
+        function addAtom(type) {
+            if(state.inventory.hasWater) return notify("Sudah punya air!");
+            
+            state.labMixture.push(type);
+            updateLabUI();
+
+            if(state.labMixture.length === 3) {
+                const formula = state.labMixture.sort().join('');
+                if(formula === 'HHO') {
+                    state.inventory.hasWater = true;
+                    document.getElementById('slot-water').classList.remove('opacity-30');
+                    document.getElementById('slot-water').classList.add('bg-sky-500/40');
+                    notify("Berhasil mensintesis H2O!");
+                } else {
+                    notify("Formula salah! Coba lagi.");
+                    resetLab();
+                }
+                updateObjectives();
+            }
+        }
+
+        function updateLabUI() {
+            const box = document.getElementById('lab-mixture');
+            if(state.labMixture.length === 0) {
+                box.innerHTML = '<span class="text-xs text-white/40 italic">Kosong...</span>';
+                return;
+            }
+            box.innerHTML = state.labMixture.map(a => `
+                <span class="w-8 h-8 flex items-center justify-center rounded-full font-bold ${a === 'H' ? 'bg-sky-500' : 'bg-red-500'}">
+                    ${a}
+                </span>
+            `).join('');
+        }
+
+        function resetLab() {
+            state.labMixture = [];
+            updateLabUI();
+        }
+
+        // Objective Updating
+        function updateObjectives() {
+            document.getElementById('obj-1').innerText = `• Cari 3 bagian bibit di Kelas 9A1 (${state.inventory.seedParts}/3)`;
+            if(state.inventory.seedParts >= 3) document.getElementById('obj-1').classList.add('text-emerald-400');
+            
+            if(state.inventory.hasWater) {
+                document.getElementById('obj-2').innerText = '• Air tersedia';
+                document.getElementById('obj-2').classList.add('text-emerald-400');
+            }
+        }
+
+        // Garden Minigame Logic
+        function goToGarden() {
+            if(state.inventory.seedParts < 3 || !state.inventory.hasWater) {
+                return notify("Belum siap! Lengkapi bibit dan air.");
+            }
+            changeRoom('garden');
+            startGardenGame();
+        }
+
+        function startGardenGame() {
+            resizeCanvas();
+            state.gameActive = true;
+            state.treeHealth = 100;
+            state.bugs = [];
+            
+            // Loop Game
+            requestAnimationFrame(gameLoop);
+            
+            // Bug Spawning
+            const spawner = setInterval(() => {
+                if(!state.gameActive) { clearInterval(spawner); return; }
+                spawnBug();
+            }, 1000);
+        }
+
+        function resizeCanvas() {
+            const rect = canvas.parentNode.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+
+        function spawnBug() {
+            const side = Math.floor(Math.random() * 4);
+            let x, y;
+            if(side === 0) { x = Math.random() * canvas.width; y = -20; }
+            else if(side === 1) { x = canvas.width + 20; y = Math.random() * canvas.height; }
+            else if(side === 2) { x = Math.random() * canvas.width; y = canvas.height + 20; }
+            else { x = -20; y = Math.random() * canvas.height; }
+
+            state.bugs.push({
+                x: x,
+                y: y,
+                speed: 1.5 + Math.random() * 2,
+                size: 20 + Math.random() * 15,
+                type: ['🐜', '🐛', '🦗'][Math.floor(Math.random() * 3)]
+            });
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            state.bugs = state.bugs.filter(bug => {
+                const dist = Math.hypot(bug.x - mouseX, bug.y - mouseY);
+                if(dist < 40) return false;
+                return true;
+            });
+        });
+
+        // Touch support
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            const mouseX = touch.clientX - rect.left;
+            const mouseY = touch.clientY - rect.top;
+            
+            state.bugs = state.bugs.filter(bug => {
+                const dist = Math.hypot(bug.x - mouseX, bug.y - mouseY);
+                if(dist < 50) return false;
+                return true;
+            });
+        }, {passive: false});
+
+        function gameLoop() {
+            if(!state.gameActive) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Ground
+            ctx.fillStyle = '#1e3a1e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Tree in Center
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            
+            // Tree Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY + 30, 40, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Tree Body
+            ctx.font = '80px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🌳', centerX, centerY);
+
+            // Update & Draw Bugs
+            state.bugs.forEach(bug => {
+                const dx = centerX - bug.x;
+                const dy = centerY - bug.y;
+                const dist = Math.hypot(dx, dy);
+                
+                // Move towards tree
+                bug.x += (dx / dist) * bug.speed;
+                bug.y += (dy / dist) * bug.speed;
+
+                // Draw Bug
+                ctx.font = `${bug.size}px Arial`;
+                ctx.fillText(bug.type, bug.x, bug.y);
+
+                // Check collision with tree
+                if(dist < 40) {
+                    state.treeHealth -= 0.5;
+                    bug.x -= (dx / dist) * 50; // bounce back
+                }
+            });
+
+            // Update UI
+            const hpBar = document.getElementById('health-bar');
+            hpBar.style.width = state.treeHealth + '%';
+            if(state.treeHealth < 30) hpBar.classList.add('bg-red-600');
+
+            // Win/Loss Condition
+            if(state.treeHealth <= 0) {
+                state.gameActive = false;
+                notify("Pohon mati... Coba lagi!");
+                setTimeout(() => changeRoom('hallway'), 2000);
+            } else if (state.treeHealth > 0 && state.bugs.length === 0 && state.treeHealth < 100) {
+                // Keep spawning until enough time passes
+            }
+
+            // Game Timer - If survived 45 seconds, you win
+            if(!state.startTime) state.startTime = Date.now();
+            const elapsed = (Date.now() - state.startTime) / 1000;
+            
+            if(elapsed > 45) {
+                state.gameActive = false;
+                changeRoom('win');
+            } else {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+    </script>
+</body>
+</html>
